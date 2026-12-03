@@ -47,7 +47,7 @@ export function renderRace(main, raceId) {
       <span class="race-flag">${r.flag || '🏁'}</span>
       <div>
         <h1 class="page-title">${r.name}</h1>
-        <p class="muted">${r.circuit || ''}${r.circuit ? ', ' : ''}${r.country}${r.isSprint ? '. Fim de semana com sprint.' : ''}</p>
+        <p class="muted">${r.circuit || ''}${r.circuit ? ', ' : ''}${r.country}${r.isSprint ? '. Fim de semana com sprint.' : ''}${r.trackId ? html` · <a href="#/pista/${r.trackId}">Histórico da pista</a>` : ''}</p>
       </div>
     </section>
 

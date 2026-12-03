@@ -19,7 +19,7 @@ export const fmtSec = (ms) => (ms / 1000).toFixed(3);
 
 /** Gráfico de linhas por volta. series: [{name,color,dashed,values:[...por volta]}], labels: números das voltas.
     opts: {height, invert (posição: 1 em cima), yFmt, yMin, yMax, clip (marca valores acima de yMax), aria} */
-export function lineChart(host, { labels, series, height = 300, invert = false, tipAsc = false, yFmt = (v) => v, yMin, yMax, clip = false, aria = 'Gráfico' }) {
+export function lineChart(host, { labels, series, height = 300, invert = false, tipAsc = false, yFmt = (v) => v, yMin, yMax, clip = false, aria = 'Gráfico', zeroLine = false, marks = [], tipTitle = (l) => `Volta ${l}`, tipExtra }) {
   const W = Math.max(320, host.clientWidth || 720); const H = height;
   const m = { t: 14, r: W < 520 ? 12 : 16, b: 30, l: 56 };
   const iw = W - m.l - m.r; const ih = H - m.t - m.b;
@@ -48,7 +48,14 @@ export function lineChart(host, { labels, series, height = 300, invert = false, 
       seg.push(`${x(i).toFixed(1)},${y(v).toFixed(1)}`);
     });
     flush();
+    // Pontos por volta (ex.: cor do composto do pneu) e marcas extras (ex.: parada nos boxes)
+    if (s.dots) s.values.forEach((v, i) => {
+      if (v == null || !Number.isFinite(v) || !s.dots[i] || (clip && yMax != null && v > yMax)) return;
+      lines += `<circle cx="${x(i).toFixed(1)}" cy="${y(v).toFixed(1)}" r="4.2" fill="${s.dots[i]}" stroke="${s.color}" stroke-width="1.6"/>`;
+    });
   }
+  if (zeroLine && lo < 0 && hi > 0) g += `<line x1="${m.l}" x2="${m.l + iw}" y1="${y(0)}" y2="${y(0)}" class="zero"/>`;
+  for (const mk of marks) g += `<line x1="${x(mk.i)}" x2="${x(mk.i)}" y1="${m.t}" y2="${m.t + ih}" stroke="${mk.color || 'var(--muted)'}" stroke-dasharray="3 3" opacity=".6"/>${mk.label ? `<text x="${x(mk.i) + 3}" y="${m.t + 10}" class="tick">${esc(mk.label)}</text>` : ''}`;
   host.innerHTML = `<div class="chart-wrap"><svg viewBox="0 0 ${W} ${H}" width="100%" height="${H}" role="img" aria-label="${esc(aria)}">
     <g>${g}</g><g>${lines}</g>
     <line class="cross" x1="0" x2="0" y1="${m.t}" y2="${m.t + ih}" visibility="hidden"/>
@@ -60,7 +67,7 @@ export function lineChart(host, { labels, series, height = 300, invert = false, 
     const i = Math.max(0, Math.min(n - 1, Math.round(((px - m.l) / iw) * (n - 1))));
     cross.setAttribute('x1', x(i)); cross.setAttribute('x2', x(i)); cross.setAttribute('visibility', 'visible');
     const rows = series.map(s => ({ s, v: s.values[i] })).filter(r => r.v != null && Number.isFinite(r.v)).sort((a, b) => (invert || tipAsc ? a.v - b.v : b.v - a.v));
-    tip.innerHTML = `<b>Volta ${esc(labels[i])}</b>` + rows.map(r => `<div class="tip-row"><i style="background:${r.s.color}"></i><span>${esc(r.s.name)}</span><b>${esc(yFmt(r.v))}</b></div>`).join('');
+    tip.innerHTML = `<b>${esc(tipTitle(labels[i]))}</b>` + rows.map(r => `<div class="tip-row"><i style="background:${r.s.color}"></i><span>${esc(r.s.name)}</span><b>${esc(yFmt(r.v))}</b></div>${tipExtra ? tipExtra(r.s, i) : ''}`).join('');
     tip.hidden = false;
     const left = (x(i) / W) * rect.width;
     tip.style.left = Math.min(rect.width - tip.offsetWidth - 4, Math.max(4, left + 12)) + 'px';
@@ -150,6 +157,51 @@ export function trackMap(host, { xs, zs, speeds, label }) {
     <div class="map-legend"><span>${Math.round(vmin)} km/h</span><i></i><span>${Math.round(vmax)} km/h</span></div>`;
   const dot = host.querySelector('#map-dot');
   return {
+    setCursor(i) {
+      if (i == null) { dot.setAttribute('visibility', 'hidden'); return; }
+      dot.setAttribute('cx', px(i)); dot.setAttribute('cy', pz(i)); dot.setAttribute('visibility', 'visible');
+    },
+  };
+}
+
+/** Mapa de domínio: a pista dividida em mini-setores, cada um pintado com a cor
+    da volta mais rápida naquele trecho. laps: [{name, color, ms:[tempo acumulado por ponto]}].
+    Devolve { setCursor(i), wins:[mini-setores vencidos por volta] }. */
+export function dominanceMap(host, { xs, zs, laps, segments = 24 }) {
+  if (!xs || !xs.length || !laps.length) { host.innerHTML = '<p class="muted">Sem mapa para esta sessão.</p>'; return { setCursor() {}, wins: [] }; }
+  const N = xs.length;
+  const W = Math.max(260, Math.min(host.clientWidth || 420, 560)); const H = Math.round(W * 0.72);
+  const pad = 16;
+  const minX = Math.min(...xs); const maxX = Math.max(...xs); const minZ = Math.min(...zs); const maxZ = Math.max(...zs);
+  const sc = Math.min((W - pad * 2) / (maxX - minX || 1), (H - pad * 2) / (maxZ - minZ || 1));
+  const ox = (W - (maxX - minX) * sc) / 2; const oz = (H - (maxZ - minZ) * sc) / 2;
+  const px = (i) => ox + (xs[i] - minX) * sc; const pz = (i) => oz + (zs[i] - minZ) * sc;
+  const wins = laps.map(() => 0);
+  let segs = '';
+  for (let k = 0; k < segments; k++) {
+    const a = Math.floor((k * (N - 1)) / segments); const b = Math.floor(((k + 1) * (N - 1)) / segments);
+    let bi = -1; let bt = Infinity; let second = Infinity;
+    laps.forEach((l, j) => {
+      const t = l.ms[b] - (a === 0 ? 0 : l.ms[a]);
+      if (!Number.isFinite(t)) return;
+      if (t < bt) { second = bt; bt = t; bi = j; } else if (t < second) second = t;
+    });
+    if (bi >= 0) wins[bi]++;
+    const color = bi >= 0 ? laps[bi].color : 'var(--muted)';
+    let d = '';
+    for (let i = a; i <= b; i++) d += `${d ? 'L' : 'M'}${px(i).toFixed(1)},${pz(i).toFixed(1)}`;
+    const gap = Number.isFinite(second) ? ((second - bt) / 1000).toFixed(3) : '';
+    segs += `<path d="${d}" fill="none" stroke="${color}" stroke-width="7" stroke-linecap="round"><title>Trecho ${k + 1}: ${esc(bi >= 0 ? laps[bi].name : '—')}${gap ? ' (' + gap + 's mais rápido)' : ''}</title></path>`;
+  }
+  let outline = '';
+  for (let i = 0; i < N; i++) outline += `${outline ? 'L' : 'M'}${px(i).toFixed(1)},${pz(i).toFixed(1)}`;
+  host.innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Mapa da pista mostrando a volta mais rápida em cada trecho">
+    <path d="${outline}Z" fill="none" stroke="var(--line)" stroke-width="12" stroke-linejoin="round"/>${segs}
+    <circle cx="${px(0)}" cy="${pz(0)}" r="5" fill="var(--surface)" stroke="var(--ink)" stroke-width="2"/>
+    <circle id="dom-dot" r="6" fill="#fff" stroke="#111" stroke-width="2" visibility="hidden"/></svg>`;
+  const dot = host.querySelector('#dom-dot');
+  return {
+    wins,
     setCursor(i) {
       if (i == null) { dot.setAttribute('visibility', 'hidden'); return; }
       dot.setAttribute('cx', px(i)); dot.setAttribute('cy', pz(i)); dot.setAttribute('visibility', 'visible');

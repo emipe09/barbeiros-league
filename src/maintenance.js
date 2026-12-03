@@ -35,12 +35,18 @@ function publish(message) {
   const paths = [rel];
   const tel = path.relative(ROOT, path.join(path.dirname(DB_PATH), 'telemetria'));
   if (fs.existsSync(path.join(ROOT, tel))) paths.push(tel);
-  git(['add', ...paths]);
+  // Código do site também vai junto (abas novas, correções), senão o site publicado fica desatualizado.
+  const CODE = ['src', 'web', 'scripts', 'test', 'package.json', 'package-lock.json', '.github'];
+  const code = CODE.filter(p => fs.existsSync(path.join(ROOT, p)));
+  paths.push(...code);
+  git(['add', '--', ...paths]);
   const changed = git(['status', '--porcelain', '--', ...paths]);
   let committed = false;
   if (changed) {
     const when = new Date().toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo' });
-    git(['commit', '-m', message || `Atualiza resultados (${when})`, '--', ...paths]);
+    const codeChanged = changed.split('\n').some(l => code.some(c => l.slice(3).startsWith(c)));
+    const def = codeChanged ? `Atualiza site e resultados (${when})` : `Atualiza resultados (${when})`;
+    git(['commit', '-m', message || def, '--', ...paths]);
     committed = true;
   }
   let pushed = false;

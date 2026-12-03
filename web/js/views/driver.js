@@ -2,6 +2,7 @@
 
 import { html, fmtPts, cellClass, initials } from '../util.js';
 import { store, driver, teamColor, findRace } from '../data.js';
+import { driverStats, rivalsOf, track, pct, dec } from '../stats.js';
 
 export function renderDriver(main, id) {
   const d = driver(id);
@@ -26,6 +27,18 @@ export function renderDriver(main, id) {
     ['Pontos', fmtPts(hist?.points || 0)],
     ['Melhor resultado', hist?.bestFinish ? 'P' + hist.bestFinish : '—'],
   ];
+  const S = driverStats(id);
+  tiles.push(
+    ['% de vitórias', pct(S.winPct)],
+    ['% de pódios', pct(S.podiumPct)],
+    ['Pts por corrida', dec(S.ptsPerRace, 2)],
+    ['Hat-tricks', S.hatTricks],
+    ['Abandonos', S.dnfs],
+    ['Seq. de vitórias', S.winStreak.n],
+  );
+  const rivals = rivalsOf(id);
+  const trackRows = [...S.tracks.values()].map(t => ({ ...t, t: track(t.trackId), avg: t.finishes ? t.sumPos / t.finishes : null }))
+    .filter(t => t.t).sort((a, b) => b.wins - a.wins || b.podiums - a.podiums || (a.avg ?? 99) - (b.avg ?? 99));
   const q = hist && hist.qCount ? hist : null;
   const qTiles = q ? [
     ['Grids registrados', q.qCount],
@@ -46,9 +59,28 @@ export function renderDriver(main, id) {
         <p class="muted">${latest ? html`${latest.s.teamName || 'Sem equipe'}${latest.s.isReserve ? ' (reserva)' : ''} em ${latest.c.name}` : 'Ainda sem corridas'}</p>
         ${titles.length ? html`<p class="titles">${titles.map(t => html`<span class="title-badge">Título: ${t.name}</span>`)}</p>` : ''}
       </div>
+      <a class="btn hero-cmp" href="#/versus/${id}">Comparar com outro piloto</a>
     </section>
 
     <section class="tiles">${tiles.map(([l, v]) => html`<div class="tile"><span class="tile-v">${v}</span><span class="tile-l">${l}</span></div>`)}</section>
+
+    ${rivals.length ? html`<section class="block">
+      <div class="block-head"><h2>Confrontos diretos</h2><p class="hint">Quantas vezes chegou à frente de cada rival nas corridas em que os dois largaram. Toque para ver o versus completo.</p></div>
+      <div class="rivals">${rivals.map(r => { const t = r.aheadA + r.aheadB; const pa = t ? (r.aheadA / t) * 100 : 50; return html`<a class="rival" href="#/versus/${id}/${r.id}">
+        <span class="rv-name">${r.name}</span>
+        <span class="rv-bar"><i class="a" style="width:${pa}%;background:${color}"></i><i class="b" style="width:${100 - pa}%"></i></span>
+        <span class="rv-score ${r.aheadA > r.aheadB ? 'up' : r.aheadA < r.aheadB ? 'down' : ''}">${r.aheadA} × ${r.aheadB}</span>
+        <small class="muted">${r.races} juntos${r.qN ? ` · quali ${r.qA}×${r.qB}` : ''}</small></a>`; })}</div>
+    </section>` : ''}
+
+    ${trackRows.length ? html`<section class="block">
+      <h2>Desempenho por pista</h2>
+      <div class="table-scroll"><table class="tbl">
+        <thead><tr><th>Pista</th><th class="num">Corridas</th><th class="num">V</th><th class="num">Pód</th><th class="num">Pts</th><th class="num">Chegada média</th><th class="num">Melhor</th></tr></thead>
+        <tbody>${trackRows.map(t => html`<tr><td><a href="#/pista/${t.trackId}">${t.t.flag} ${t.t.gp}</a></td><td class="num">${t.starts}</td><td class="num">${t.wins || ''}</td><td class="num">${t.podiums || ''}</td>
+          <td class="num">${fmtPts(t.points)}</td><td class="num">${dec(t.avg)}</td><td class="num">${t.best ? 'P' + t.best : '—'}</td></tr>`)}</tbody>
+      </table></div>
+    </section>` : ''}
 
     <section class="block">
       <h2>Temporada a temporada</h2>

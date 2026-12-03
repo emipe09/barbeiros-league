@@ -9,6 +9,7 @@ const path = require('node:path');
 const { db, getMeta, isReserveTeamName, DATA_DIR } = require('./db');
 const { computeChampionship } = require('./standings');
 const { F1_CALENDAR } = require('./calendar');
+const { TRACK_CATALOG, matchTrack, gameOfChampionship } = require('./tracks');
 
 const q = {
   teams: () => db.prepare('SELECT * FROM teams ORDER BY name').all(),
@@ -26,6 +27,37 @@ const q = {
 /** Índice das telemetrias importadas (data/telemetria/index.json, gerado por npm run telemetria). */
 function telemetryIndex() {
   try { return JSON.parse(fs.readFileSync(path.join(DATA_DIR, 'telemetria', 'index.json'), 'utf8')); } catch (_) { return {}; }
+}
+
+/** Resumo leve de cada sessão importada (melhor volta, velocidade máxima,
+    setores e o desenho da pista) para as páginas de pistas e recordes. */
+function telemetrySummary(index) {
+  const out = {};
+  for (const [raceId, kinds] of Object.entries(index || {})) {
+    for (const kind of Object.keys(kinds || {})) {
+      let j;
+      try { j = JSON.parse(fs.readFileSync(path.join(DATA_DIR, 'telemetria', raceId, kind + '.json'), 'utf8')); } catch (_) { continue; }
+      const cars = (j.cars || []).filter(c => c.driverId).map(c => {
+        const valid = (c.laps || []).filter(l => l.valid !== false && l.ms > 0);
+        const best = (k) => { const v = valid.map(l => l[k]).filter(x => x > 0); return v.length ? Math.min(...v) : null; };
+        return {
+          driverId: c.driverId, teamId: c.teamId || null,
+          bestLapMs: c.bestLapMs || null, bestLapNum: c.bestLapNum || null,
+          topSpeed: c.topSpeed || null, s1: best('s1'), s2: best('s2'), s3: best('s3'),
+          laps: (c.laps || []).length, finalPos: c.finalPos || null, grid: c.grid || null, pitStops: c.pitStops ?? null,
+        };
+      });
+      const t = j.track || {};
+      out[raceId] = out[raceId] || {};
+      out[raceId][kind] = {
+        track: t.name || null, lengthM: t.length || null, totalLaps: j.totalLaps || null,
+        weather: j.weather || null, trackTemp: j.trackTemp ?? null, airTemp: j.airTemp ?? null,
+        map: Array.isArray(t.x) && Array.isArray(t.z) ? { x: t.x, z: t.z } : null,
+        cars,
+      };
+    }
+  }
+  return out;
 }
 
 const activeChampionshipId = () => getMeta('active_championship_id', '') || null;
@@ -62,6 +94,7 @@ function championshipView(champ, teams, drivers) {
     name: champ.name,
     season: champ.season,
     status: champ.status,
+    game: gameOfChampionship(champ, getMeta),
     createdAt: champ.created_at,
     finishedAt: champ.finished_at,
     winnerDriverId: champ.winner_driver_id,
@@ -69,6 +102,7 @@ function championshipView(champ, teams, drivers) {
     config: comp.cfg,
     races: comp.raceOrder.map(r => ({
       id: r.id, round: r.round, name: r.name, country: r.country, flag: r.flag, circuit: r.circuit,
+      trackId: matchTrack(r.circuit, r.name, r.country),
       isSprint: !!r.is_sprint, done: done.has(r.id), results: comp.raceResults[r.id] || [],
       quali: (qByRace[r.id] || []).sort((a, b) => a.position - b.position).map(x => ({
         driverId: x.driver_id, teamId: x.team_id, name: dname.get(x.driver_id) || '?', pos: x.position, ms: x.best_lap_ms, source: x.source,
@@ -177,6 +211,7 @@ function buildLeague() {
   const views = champs.map(c => championshipView(c, teams, drivers));
   const activeId = activeChampionshipId();
   const defaultId = (views.find(v => v.id === activeId) || views[views.length - 1] || {}).id || null;
+  const tIndex = telemetryIndex();
   return {
     generatedAt: new Date().toISOString(),
     league: { name: getMeta('league_name', 'Barbeiros League') },
@@ -186,8 +221,10 @@ function buildLeague() {
     drivers: drivers.map(d => ({ id: d.id, name: d.name, defaultTeamId: d.default_team_id, active: !!d.active })),
     championships: views,
     history: buildHistory(views, teams, drivers),
-    telemetry: telemetryIndex(),
-    calendar: F1_CALENDAR,
+    telemetry: tIndex,
+    telemetryStats: telemetrySummary(tIndex),
+    tracks: TRACK_CATALOG,
+    calendar: F1_CALENDAR.map(c => ({ ...c, trackId: matchTrack(c.circuit, c.name, c.country) })),
   };
 }
 

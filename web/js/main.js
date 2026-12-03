@@ -6,6 +6,8 @@ import { renderStandings } from './views/standings.js';
 import { renderRaces, renderRace } from './views/races.js';
 import { renderDriver } from './views/driver.js';
 import { renderHistory } from './views/history.js';
+import { renderDrivers, renderVersus } from './views/drivers.js';
+import { renderTracks, renderTrack } from './views/tracks.js';
 import { renderTelemetryIndex, renderTelemetry } from './views/telemetry.js';
 
 const main = $('#main');
@@ -16,7 +18,11 @@ const ROUTES = [
   [/^\/corrida\/([^/]+)$/, (id) => { syncChampFromRace(id); renderRace(main, id); }, 'races'],
   [/^\/telemetria$/, () => renderTelemetryIndex(main), 'telemetry'],
   [/^\/telemetria\/([^/]+)(?:\/([^/]+))?$/, (id, kind) => { syncChampFromRace(id); renderTelemetry(main, id, kind); }, 'telemetry'],
-  [/^\/piloto\/([^/]+)$/, (id) => renderDriver(main, id), ''],
+  [/^\/piloto\/([^/]+)$/, (id) => renderDriver(main, id), 'drivers'],
+  [/^\/pilotos$/, () => renderDrivers(main), 'drivers'],
+  [/^\/versus(?:\/([^/]+))?(?:\/([^/]+))?$/, (a, b) => renderVersus(main, a, b), 'drivers'],
+  [/^\/pistas$/, () => renderTracks(main), 'tracks'],
+  [/^\/pista\/([^/]+)$/, (id) => renderTrack(main, id), 'tracks'],
   [/^\/hall$/, () => renderHistory(main), 'hall'],
   [/^\/temporada\/([^/]+)$/, (id) => { setChamp(id); location.replace('#/'); }, 'home'],
   [/^\/admin(?:\/(.*))?$/, (sub) => renderAdmin(sub || ''), 'admin'],
