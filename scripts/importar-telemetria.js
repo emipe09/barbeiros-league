@@ -101,10 +101,19 @@ function runSession(plan, champId, race) {
   const unmapped = [];
   const resolveCar = (pc) => {
     const k = `${pc.team}|${pc.number}`;
-    const name = map[k] || (pc.gameName && pc.gameName !== 'Player' ? pc.gameName : null);
+    // "etapa N|Equipe|número" vale só para aquela etapa (substituições pontuais)
+    // "etapa N+|Equipe|número" vale da etapa N em diante (transferências; a maior N <= etapa atual ganha)
+    let since = null, sinceN = -1;
+    for (const [mk, mv] of Object.entries(map)) {
+      const m = /^etapa (\d+)\+\|(.+)$/.exec(mk);
+      if (m && m[2] === k && +m[1] <= race.round && +m[1] > sinceN) { since = mv; sinceN = +m[1]; }
+    }
+    const name = map[`etapa ${race.round}|${k}`] || since || map[k] || (pc.gameName && pc.gameName !== 'Player' ? pc.gameName : null);
     const d = name ? driverByName(name, champId) : null;
     if (!d) { unmapped.push({ pc, k }); return null; }
-    return { driverId: d.id, name: d.name, teamId: teamAtRound(entries, d.id, race.round) };
+    // equipe: a do resultado lançado nesta corrida (cobre substituições), senão a da inscrição
+    const res = db.prepare('SELECT team_id FROM results WHERE race_id = ? AND driver_id = ?').get(race.id, d.id);
+    return { driverId: d.id, name: d.name, teamId: (res && res.team_id) || teamAtRound(entries, d.id, race.round) };
   };
 
   const kind = plan.session.kind;

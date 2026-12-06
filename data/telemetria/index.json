@@ -38,5 +38,25 @@
    "laps": 15,
    "weather": "Light Cloud"
   }
+ },
+ "edf3b4ed-2e5c-44e1-93f8-0377fe746b9a": {
+  "quali": {
+   "sessionUid": "9689181335110873449",
+   "importedAt": "2026-12-06T23:43:45.832Z",
+   "startedAt": "2026-12-06T19:39:54.833",
+   "track": "Monaco",
+   "cars": 24,
+   "laps": 1,
+   "weather": "Clear"
+  },
+  "race": {
+   "sessionUid": "1062458720618313255",
+   "importedAt": "2026-12-06T23:44:04.604Z",
+   "startedAt": "2026-12-06T20:00:21.903",
+   "track": "Monaco",
+   "cars": 24,
+   "laps": 27,
+   "weather": "Clear"
+  }
  }
 }

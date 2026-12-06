@@ -7,7 +7,11 @@
   "Ferrari|95": "Couto",
   "Mercedes|2": "Matheus Martins",
   "Mercedes|37": "Pedro",
+  "Mercedes|63": "Pedro",
   "Aston Martin|2": "João Paulo",
   "Red Bull Racing|67": "Brehno",
-  "Red Bull Racing|2": "Renato"
+  "Red Bull Racing|2": "Renato",
+
+  "_substituicoes": "\"etapa N|Equipe|número\" vale só na etapa N; \"etapa N+|Equipe|número\" vale da etapa N em diante (transferências). Temporada ativa.",
+  "etapa 7+|Mercedes|2": "João Paulo"
 }
