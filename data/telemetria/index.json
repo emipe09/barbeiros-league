@@ -58,5 +58,45 @@
    "laps": 27,
    "weather": "Clear"
   }
+ },
+ "cb6a3253-6d15-43d1-97ff-96b8f14c1048": {
+  "quali": {
+   "sessionUid": "15855347575709357604",
+   "importedAt": "2026-12-18T01:14:34.753Z",
+   "startedAt": "2026-12-17T20:19:48.472",
+   "track": "Sakhir",
+   "cars": 24,
+   "laps": 1,
+   "weather": "Clear"
+  },
+  "race": {
+   "sessionUid": "2254231776155754117",
+   "importedAt": "2026-12-18T01:14:49.428Z",
+   "startedAt": "2026-12-17T20:41:10.709",
+   "track": "Sakhir",
+   "cars": 24,
+   "laps": 20,
+   "weather": "Clear"
+  }
+ },
+ "2d8ddbeb-a082-475c-a778-d3de3ea893c9": {
+  "quali": {
+   "sessionUid": "1144085728767089490",
+   "importedAt": "2026-12-18T01:15:03.104Z",
+   "startedAt": "2026-12-17T21:18:20.675",
+   "track": "Losail",
+   "cars": 24,
+   "laps": 1,
+   "weather": "Clear"
+  },
+  "race": {
+   "sessionUid": "3541782388425819921",
+   "importedAt": "2026-12-18T01:15:17.411Z",
+   "startedAt": "2026-12-17T21:38:57.803",
+   "track": "Losail",
+   "cars": 24,
+   "laps": 20,
+   "weather": "Clear"
+  }
  }
 }
